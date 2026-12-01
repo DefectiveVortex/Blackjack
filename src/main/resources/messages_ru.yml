@@ -276,3 +276,12 @@ buttons:
 game-action-prompt: "&7Ваш ход: "
 game-action-separator: "&7 | "
 post-game-prompt: "&7Выберите: "
+
+# Item bets (currency: item). "$%amount%" in any message reads "5 diamonds" then.
+insufficient-funds-item: "&cНе хватает предметов для ставки: $%amount%"
+double-down-insufficient-funds-item: "&cНе хватает предметов, чтобы удвоить ставку!"
+bet-menu-chip-unaffordable-item: "&cНе хватает предметов"
+items-kept-full: "&eИнвентарь полон. Остаток сохранён и будет выдан, когда появится место."
+items-kept-dead: "&eВы мертвы, поэтому предметы сохранены до возрождения."
+items-delivered: "&aСохранённые предметы Blackjack выданы в инвентарь."
+currency-needs-restart: "&eНастройки валюты изменились. Они вступят в силу после перезапуска сервера."

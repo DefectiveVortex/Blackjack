@@ -250,6 +250,7 @@ public class BlackjackTable {
                 if (handStillLive && configManager.shouldRefundOnLeave()) {
                     refundLeavingPlayer(player, betAmount);
                 } else {
+                    settleBet(player, 0);
                     player.sendMessage(configManager.formatMessage("left-table-bet-forfeit", "amount", betAmount));
                 }
             } else if (hasBet) {
@@ -298,7 +299,7 @@ public class BlackjackTable {
     }
     
     private void refundLeavingPlayer(Player player, int amount) {
-        if (plugin.getEconomyProvider().add(player.getUniqueId(), BigDecimal.valueOf(amount))) {
+        if (plugin.getEconomyProvider().refund(player.getUniqueId(), BigDecimal.valueOf(amount))) {
             player.sendMessage(configManager.formatMessage("left-table-bet-refunded", "amount", amount));
         } else {
             player.sendMessage(configManager.getMessage("error-refund"));
@@ -657,8 +658,8 @@ public class BlackjackTable {
         switch (result) {
             case PLAYER_BLACKJACK:
                 // Blackjack pays 3:2
-                int blackjackPayout = (int) (betAmount * 2.5); // bet + 1.5x bet = 2.5x bet
-                plugin.getEconomyProvider().add(player.getUniqueId(), java.math.BigDecimal.valueOf(blackjackPayout));
+                int blackjackPayout = configManager.getBlackjackPayout(betAmount); // bet + 1.5x bet = 2.5x bet
+                settleBet(player, blackjackPayout);
                 broadcastTableMessage(configManager.formatMessage("player-blackjack", 
                     "player", player.getName(), 
                     "payout", String.valueOf(blackjackPayout)), true);
@@ -670,7 +671,7 @@ public class BlackjackTable {
             case DEALER_BUST:
                 // Regular win pays 2:1 (bet back + equal amount)
                 int winPayout = betAmount * 2;
-                plugin.getEconomyProvider().add(player.getUniqueId(), java.math.BigDecimal.valueOf(winPayout));
+                settleBet(player, winPayout);
                 broadcastTableMessage(configManager.formatMessage("player-wins", 
                     "player", player.getName(), 
                     "payout", String.valueOf(winPayout)), true);
@@ -681,6 +682,7 @@ public class BlackjackTable {
             case DEALER_BLACKJACK:
             case PLAYER_BUST:
                 // Player loses their bet (already taken when bet was placed)
+                settleBet(player, 0);
                 broadcastTableMessage(configManager.formatMessage("player-loses", 
                     "player", player.getName(), 
                     "amount", String.valueOf(betAmount)), true);
@@ -689,7 +691,7 @@ public class BlackjackTable {
                 break;
             case PUSH:
                 // Push - return bet to player
-                plugin.getEconomyProvider().add(player.getUniqueId(), java.math.BigDecimal.valueOf(betAmount));
+                settleBet(player, betAmount);
                 broadcastTableMessage(configManager.formatMessage("player-push", 
                     "player", player.getName(), 
                     "amount", String.valueOf(betAmount)), true);
@@ -702,6 +704,12 @@ public class BlackjackTable {
         
         // Clear the bet
         plugin.getPlayerBets().remove(player);
+    }
+    
+    private void settleBet(Player player, int payout) {
+        if (!plugin.getEconomyProvider().settle(player.getUniqueId(), BigDecimal.valueOf(payout))) {
+            plugin.getLogger().severe("Failed to pay out " + payout + " to " + player.getName());
+        }
     }
     
     private void updatePlayerStats(Player player, Boolean won, double winnings) {

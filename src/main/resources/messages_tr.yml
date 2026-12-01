@@ -277,3 +277,12 @@ buttons:
 game-action-prompt: "&7Hamleniz: "
 game-action-separator: "&7 | "
 post-game-prompt: "&7Seçim: "
+
+# Item bets (currency: item). "$%amount%" in any message reads "5 diamonds" then.
+insufficient-funds-item: "&cBahis için yeterli eşyanız yok: $%amount%"
+double-down-insufficient-funds-item: "&cBahsi ikiye katlamak için yeterli eşyanız yok!"
+bet-menu-chip-unaffordable-item: "&cYeterli eşyanız yok"
+items-kept-full: "&eEnvanteriniz dolu. Sığmayan eşyalar saklanır ve yer açılınca verilir."
+items-kept-dead: "&eÖldüğünüz için eşyalarınız yeniden doğana kadar saklanıyor."
+items-delivered: "&aBlackjack'in sakladığı eşyalar envanterinize eklendi."
+currency-needs-restart: "&ePara birimi ayarları değişti. Sunucu yeniden başlatılınca geçerli olur."

@@ -1,6 +1,6 @@
 # Blackjack
 
-A blackjack plugin for Spigot and Paper servers where the tables are actual objects in the world. An admin builds a table where they're standing, players right-click a chair to sit down, bets go through Vault, and the cards are dealt onto the felt as item displays. Every hand is also printed in chat with clickable buttons, so the game is fully playable even for someone who hasn't loaded the card textures.
+A blackjack plugin for Spigot and Paper servers where the tables are actual objects in the world. An admin builds a table where they're standing, players right-click a chair to sit down, bets go through Vault (or are paid in items), and the cards are dealt onto the felt as item displays. Every hand is also printed in chat with clickable buttons, so the game is fully playable even for someone who hasn't loaded the card textures.
 
 ## Features
 
@@ -8,7 +8,7 @@ A blackjack plugin for Spigot and Paper servers where the tables are actual obje
 - Bets are picked from a chip menu (or clickable amounts in chat, if you prefer).
 - A turn timer keeps one idle player from holding up the table.
 - Standard rules. The dealer draws to 17 (hitting soft 17 is a config option), a natural blackjack pays 3:2, a normal win pays 1:1, and you can double down on your first two cards.
-- Bets are handled through Vault, so it works with EssentialsX, CMI, or any other Vault economy.
+- Bets are handled through Vault, so it works with EssentialsX, CMI, or any other Vault economy. On a server without an economy, players can bet items such as diamonds instead.
 - Each table can have its own bet limits, seat count and join distance.
 - Per-player statistics (wins, losses, pushes, blackjacks, busts, streaks and net winnings) survive restarts.
 - Over 40 PlaceholderAPI placeholders for scoreboards, tab lists and chat.
@@ -23,15 +23,15 @@ A blackjack plugin for Spigot and Paper servers where the tables are actual obje
 | Server | Spigot, Paper, Purpur or another Bukkit fork, **1.20 or newer** |
 | 3D cards | Any supported version; 1.20 to 1.21.1 need Playing Cards 1.2 or newer |
 | Java | 17 or newer |
-| Required plugins | [Vault](https://www.spigotmc.org/resources/vault.34315/) plus a Vault economy plugin (EssentialsX, CMI, etc.) |
+| Required plugins | None when betting items; otherwise [Vault](https://www.spigotmc.org/resources/vault.34315/) plus a Vault economy plugin (EssentialsX, CMI, etc.) |
 | Optional plugins | [PlaceholderAPI](https://www.spigotmc.org/resources/placeholderapi.6245/), [GSit](https://www.spigotmc.org/resources/gsit.62325/) |
 | Resource pack | [Playing Cards](https://modrinth.com/resourcepack/bjplayingcards), for the card textures (offered to players automatically) |
 
-Blackjack won't enable without Vault and an economy plugin. If it disables itself on startup, the console says which of the two is missing.
+With the default `currency: vault`, Blackjack won't enable without Vault and an economy plugin. If it disables itself on startup, the console says which of the two is missing.
 
 ## Installation
 
-1. Install Vault and an economy plugin if the server doesn't have them yet.
+1. Install Vault and an economy plugin if the server doesn't have them yet, or plan to [bet items](#betting-items) instead.
 2. Drop `Blackjack.jar` from the [releases page](https://github.com/DefectiveVortex/Blackjack/releases) into `plugins/`.
 3. Restart the server. `config.yml`, `messages.yml` and `tables.yml` are created in `plugins/Blackjack/`.
 4. Stand where you want a table and run `/bj createtable`.
@@ -107,6 +107,41 @@ You can change those later with `/bj settable <setting> <value>` while standing 
 
 Every table gets a numeric ID, shown when it's created and by `/bj tables`. Tables and their overrides are stored in `tables.yml`, so `config.yml` stays yours to edit. Versions before 2.5 kept tables in `config.yml`; they're moved over automatically on first start, and the old config is kept as `config.yml.pre-tables.bak`. `/bj removetable` also clears the table's felt and chairs, but only blocks that are still `table-material` or `chair-material`, so anything you've built around a table stays.
 
+## Betting items
+
+A server without an economy plugin can let players bet an item from their inventory. Set this in `config.yml` and restart the server:
+
+```yaml
+currency: item
+
+item-currency:
+  material: DIAMOND
+  name: ""                  # only items with exactly this name count (colour codes with &)
+  lore: []
+  custom-model-data: 0
+  singular: ""              # words for messages; empty means "diamond" / "diamonds"
+  plural: ""
+  blackjack-rounding: down  # or up
+
+betting:
+  min-bet: 1
+  max-bet: 64
+  quick-bets:
+    small: [1, 2, 4]
+    medium: [8, 16]
+    large: [32, 64]
+```
+
+All bet amounts are then counts of that item, including limits set on individual tables, so lower them as above. On the first start without Vault the plugin disables itself after writing `config.yml`; edit it and start again.
+
+- Only items in the hotbar and main inventory count. Items inside shulker boxes or bundles, in the off hand or in an open container don't.
+- The item has to match exactly. With the default diamond, a renamed diamond isn't money. For a custom currency, give it a coloured name, a lore line or custom model data. Players can make an item with just a plain name in an anvil, and the console warns about that.
+- The stake leaves the inventory when the bet is placed, and it's stored with the player's own data until the round is decided. After a crash or restart in the middle of a round, the bet goes back to the player when they next join.
+- A 3:2 blackjack on an odd bet would pay half an item. It's rounded down by default, so a bet of 5 pays 12 in total. `blackjack-rounding: up` makes that 13. Every other payout is a whole number anyway.
+- Winnings that don't fit in a full inventory, or that arrive while the player is dead, aren't dropped. They're kept and handed over once there's room, even after a restart.
+- Where a message says `$%amount%`, players see "5 diamonds". Messages about not having enough money have a version ending in `-item` in the messages file.
+- The currency only changes on a restart, not with `/bj reload`. Bets placed in the old currency go back as what they were.
+
 ## Configuration
 
 `config.yml` has comments for every option. These are the ones most servers end up changing:
@@ -178,7 +213,7 @@ The full list, with what each placeholder returns, is in [PLACEHOLDERAPI.md](PLA
 
 ## Troubleshooting
 
-**The plugin disables itself on startup.** Vault or the economy plugin is missing. The console line just above the disable message says which.
+**The plugin disables itself on startup.** Vault or the economy plugin is missing, or `currency` / `item-currency.material` in `config.yml` isn't valid. The console line just above the disable message says which.
 
 **"Unsupported API version 1.21" on a 1.20 server.** That's 2.4 and earlier, which only loaded on 1.21+. From 2.5 the plugin loads on 1.20.
 

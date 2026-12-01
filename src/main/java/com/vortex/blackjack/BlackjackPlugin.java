@@ -4,6 +4,10 @@ import com.vortex.blackjack.commands.CommandManager;
 import com.vortex.blackjack.config.ConfigFileUpdater;
 import com.vortex.blackjack.config.ConfigManager;
 import com.vortex.blackjack.economy.EconomyProvider;
+import org.bukkit.configuration.ConfigurationSection;
+import com.vortex.blackjack.economy.ItemEconomyProvider;
+import com.vortex.blackjack.economy.HeldItemsStore;
+import com.vortex.blackjack.economy.CurrencyItem;
 import com.vortex.blackjack.economy.VaultEconomyProvider;
 import com.vortex.blackjack.gui.BetMenu;
 import com.vortex.blackjack.integration.BlackjackPlaceholderExpansion;
@@ -61,6 +65,7 @@ public class BlackjackPlugin extends JavaPlugin implements Listener {
     private CommandManager commandManager;
     private AsyncUtils asyncUtils;
     private EconomyProvider economyProvider;
+    private String activeCurrency = "";
     
     // GSit integration
     private boolean gSitEnabled = false;
@@ -109,14 +114,16 @@ public class BlackjackPlugin extends JavaPlugin implements Listener {
                 + "Players need Playing Cards 1.2 or newer to see them.");
         }
         
-        // Initialize economy provider - Vault with EssentialsX fallback
+        // Initialize economy provider: Vault, or an item when config.yml says so
         economyProvider = initializeEconomyProvider();
         
         if (economyProvider == null || !economyProvider.isAvailable()) {
+            boolean vaultMode = configManager.getCurrencyType().equals("vault");
             boolean vaultInstalled = getServer().getPluginManager().getPlugin("Vault") != null;
-            if (!vaultInstalled) {
-                getLogger().severe("Vault is required. Install Vault plus a Vault-compatible economy plugin, then restart the server.");
-            } else {
+            if (vaultMode && !vaultInstalled) {
+                getLogger().severe("Vault is required. Install Vault plus a Vault-compatible economy plugin, then restart the server. "
+                    + "Without an economy, set currency: item in config.yml to play for items.");
+            } else if (vaultMode) {
                 getLogger().severe("Vault was found, but no economy provider was registered. Install a Vault-compatible economy plugin (EssentialsX, EconomyAPI, CMI, HexaEcon, etc.).");
             }
             getLogger().severe("Disabling Blackjack...");
@@ -238,24 +245,50 @@ public class BlackjackPlugin extends JavaPlugin implements Listener {
      * Initialize economy provider
      */
     private EconomyProvider initializeEconomyProvider() {
+        // Runs whatever the currency is, so stakes held from item mode still go back after a switch to Vault
+        HeldItemsStore heldItems = new HeldItemsStore(this);
+        heldItems.start();
+
+        activeCurrency = currencySettings();
+        if (!configManager.getCurrencyType().equals("vault")) {
+            return initializeItemCurrency(heldItems);
+        }
+        if (getServer().getPluginManager().getPlugin("Vault") == null) {
+            return null;
+        }
         VaultEconomyProvider provider = new VaultEconomyProvider(this);
-        
         if (provider.isEnabled()) {
             getLogger().info("Economy: " + provider.getProviderName());
-            return provider;
         }
-        
-        // Try delayed initialization for late-loading economy plugins
-        getServer().getScheduler().runTaskLater(this, () -> {
-            if (provider.reconnect()) {
-                economyProvider = provider;
-                getLogger().info("Economy (delayed): " + provider.getProviderName());
-            } else {
-                getLogger().warning("No economy plugin found! Install Vault + an economy plugin (EssentialsX, HexaEcon, etc.)");
+        return provider;
+    }
+
+    /** null (which disables the plugin) when the currency isn't usable, rather than guessing at one. */
+    private EconomyProvider initializeItemCurrency(HeldItemsStore heldItems) {
+        if (!configManager.getCurrencyType().equals("item")) {
+            getLogger().severe("config.yml: currency must be 'vault' or 'item', not '" + configManager.getCurrencyType() + "'.");
+            return null;
+        }
+        try {
+            CurrencyItem currency = CurrencyItem.fromConfig(getConfig().getConfigurationSection("item-currency"));
+            if (currency.canBeMadeInAnvil()) {
+                getLogger().warning("item-currency: players can make this item in an anvil. Add a colour code to the name, "
+                    + "a lore line or custom-model-data if it should be worth more than the plain item.");
             }
-        }, 40L);
-        
-        return provider; // Return even if not enabled, might work after delay
+            configManager.setCurrencyItem(currency);
+            EconomyProvider provider = new ItemEconomyProvider(this, currency, heldItems);
+            getLogger().info("Economy: " + provider.getProviderName());
+            return provider;
+        } catch (IllegalArgumentException e) {
+            getLogger().severe("config.yml: " + e.getMessage());
+            return null;
+        }
+    }
+
+    /** The settings that only apply from a restart: live bets must be paid in what they were placed in. */
+    private String currencySettings() {
+        ConfigurationSection item = getConfig().getConfigurationSection("item-currency");
+        return configManager.getCurrencyType() + (item == null ? "" : item.getValues(true));
     }
     
     @EventHandler
@@ -704,6 +737,9 @@ public class BlackjackPlugin extends JavaPlugin implements Listener {
         // Re-read the language too, so switching it only needs /bj reload
         configManager.reload(getConfig(), loadMessages());
         player.sendMessage(configManager.getMessage("config-reloaded"));
+        if (!activeCurrency.equals(currencySettings())) {
+            player.sendMessage(configManager.getMessage("currency-needs-restart"));
+        }
         return true;
     }
 
@@ -790,15 +826,15 @@ public class BlackjackPlugin extends JavaPlugin implements Listener {
             return true;
         }
         
-        // Check if player has enough money
-        if (!economyProvider.hasEnough(player.getUniqueId(), BigDecimal.valueOf(amount))) {
-            player.sendMessage(configManager.formatMessage("insufficient-funds", "amount", amount));
-            return true;
-        }
-        
         // Process the bet
         int previousBet = playerBets.getOrDefault(player, 0);
         int difference = amount - previousBet;
+
+        // Check if player has enough money; what they already bet is part of the new amount
+        if (difference > 0 && !economyProvider.hasEnough(player.getUniqueId(), BigDecimal.valueOf(difference))) {
+            player.sendMessage(configManager.formatMessage("insufficient-funds", "amount", amount));
+            return true;
+        }
         
         if (difference > 0) {
             // Taking more money
@@ -824,7 +860,7 @@ public class BlackjackPlugin extends JavaPlugin implements Listener {
         } else if (difference < 0) {
             // Refunding some money
             int refund = -difference;
-            if (economyProvider.add(player.getUniqueId(), BigDecimal.valueOf(refund))) {
+            if (economyProvider.refund(player.getUniqueId(), BigDecimal.valueOf(refund))) {
                 playerBets.put(player, amount);
                 playerPersistentBets.put(player, amount); // Store for "Play Again"
                 lastBetTime.put(player, currentTime);
@@ -847,8 +883,9 @@ public class BlackjackPlugin extends JavaPlugin implements Listener {
             // Rounds still in progress can never finish once the plugin stops, so they are
             // voided and every stake goes back (previously in-progress bets were simply lost).
             if (amount != null && amount > 0) {
-                economyProvider.add(player.getUniqueId(), BigDecimal.valueOf(amount));
-                if (player.isOnline()) {
+                if (!economyProvider.refund(player.getUniqueId(), BigDecimal.valueOf(amount))) {
+                    getLogger().severe("Failed to refund bet of " + amount + " for " + player.getName() + " on shutdown");
+                } else if (player.isOnline()) {
                     player.sendMessage(configManager.formatMessage("bet-refunded-shutdown", "amount", amount));
                 }
             }

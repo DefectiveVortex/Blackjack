@@ -291,3 +291,12 @@ console-blackjack-enabled: "Blackjack enabled successfully!"
 console-blackjack-disabled: "Blackjack plugin disabled!"
 console-messages-created: "Created messages.yml file"
 console-default-messages-created: "Creating default messages.yml file"
+
+# Item bets (currency: item). "$%amount%" in any message reads "5 diamonds" then.
+insufficient-funds-item: "&cYou don't have $%amount% to bet!"
+double-down-insufficient-funds-item: "&cYou don't have enough items to double down!"
+bet-menu-chip-unaffordable-item: "&cYou don't have enough items"
+items-kept-full: "&eYour inventory is full. What doesn't fit is kept for you and handed over once there is room."
+items-kept-dead: "&eYou are dead, so your items are kept for you until you respawn."
+items-delivered: "&aThe items Blackjack kept for you are in your inventory."
+currency-needs-restart: "&eThe currency settings changed. They apply after a server restart."
