@@ -117,6 +117,20 @@ public class BlackjackPlugin extends JavaPlugin implements Listener {
         // Initialize economy provider: Vault, or an item when config.yml says so
         economyProvider = initializeEconomyProvider();
         
+        if (economyProvider instanceof VaultEconomyProvider vault && !vault.isAvailable()) {
+            // Vault is there but its economy plugin may be enabled after this one: look again once all plugins are up
+            getServer().getScheduler().runTask(this, () -> {
+                if (vault.reconnect()) {
+                    getLogger().info("Economy: " + vault.getProviderName());
+                }
+                finishEnable();
+            });
+            return;
+        }
+        finishEnable();
+    }
+
+    private void finishEnable() {
         if (economyProvider == null || !economyProvider.isAvailable()) {
             boolean vaultMode = configManager.getCurrencyType().equals("vault");
             boolean vaultInstalled = getServer().getPluginManager().getPlugin("Vault") != null;
