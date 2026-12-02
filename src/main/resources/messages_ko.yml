@@ -277,3 +277,12 @@ buttons:
 game-action-prompt: "&7차례: "
 game-action-separator: "&7 | "
 post-game-prompt: "&7선택: "
+
+# Item bets (currency: item). "%amount%원" in any message reads "5 diamonds" then.
+insufficient-funds-item: "&c베팅할 %amount%원이(가) 부족합니다."
+double-down-insufficient-funds-item: "&c더블다운할 아이템이 부족합니다."
+bet-menu-chip-unaffordable-item: "&c아이템이 부족합니다"
+items-kept-full: "&e인벤토리가 가득 찼습니다. 남은 아이템은 보관했다가 자리가 나면 지급합니다."
+items-kept-dead: "&e사망한 상태라 아이템을 부활할 때까지 보관합니다."
+items-delivered: "&a보관 중이던 블랙잭 아이템을 인벤토리로 지급했습니다."
+currency-needs-restart: "&e화폐 설정이 바뀌었습니다. 서버를 재시작하면 적용됩니다."

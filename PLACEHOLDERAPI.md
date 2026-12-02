@@ -85,7 +85,7 @@ The minimum and maximum here are the global defaults. A table with its own limit
 
 | Placeholder | Returns |
 |---|---|
-| `%blackjack_economy_balance%` | The player's balance from the Vault economy |
+| `%blackjack_economy_balance%` | The player's balance from the Vault economy, or the number of currency items in their inventory with `currency: item` |
 | `%blackjack_economy_balance_formatted%` | The same, in currency format |
 | `%blackjack_economy_can_afford_min%` | `true` if the balance covers the global minimum bet |
 | `%blackjack_economy_can_afford_max%` | `true` if the balance covers the global maximum bet |
@@ -132,6 +132,6 @@ Table, hand and bet placeholders are read straight from memory. The balance plac
 If placeholders show up as the literal `%blackjack_...%` text:
 
 1. Check that PlaceholderAPI is installed and enabled.
-2. Check that Blackjack is 2.3 or newer and actually enabled. It disables itself without Vault and an economy plugin.
+2. Check that Blackjack is 2.3 or newer and actually enabled. It disables itself without Vault and an economy plugin, unless `currency: item` is set.
 3. Look for the "PlaceholderAPI found!" line in the console during startup.
 4. Test a single placeholder with `/papi parse me %blackjack_stats_total_hands%`, or `/papi parse <player> ...` from the console.

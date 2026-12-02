@@ -28,6 +28,20 @@ public interface EconomyProvider {
     boolean subtract(UUID playerUuid, BigDecimal amount);
     
     /**
+     * Give back a stake (or part of one) taken with subtract, because the bet was lowered or voided
+     */
+    default boolean refund(UUID playerUuid, BigDecimal amount) {
+        return add(playerUuid, amount);
+    }
+    
+    /**
+     * End a decided bet whose stake was taken with subtract, paying out the total (0 for a loss)
+     */
+    default boolean settle(UUID playerUuid, BigDecimal payout) {
+        return payout.signum() == 0 || add(playerUuid, payout);
+    }
+    
+    /**
      * Get a player's balance
      */
     BigDecimal getBalance(UUID playerUuid);

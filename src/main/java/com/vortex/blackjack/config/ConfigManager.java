@@ -1,5 +1,7 @@
 package com.vortex.blackjack.config;
 
+import com.vortex.blackjack.economy.CurrencyItem;
+import com.vortex.blackjack.economy.ItemMath;
 import com.vortex.blackjack.util.ServerCompat;
 import org.bukkit.ChatColor;
 import org.bukkit.Keyed;
@@ -20,6 +22,8 @@ public class ConfigManager {
 
     private FileConfiguration config;
     private FileConfiguration messagesConfig;
+    private CurrencyItem currencyItem; // null when bets are Vault money; fixed until a restart
+    private boolean roundBlackjackUp;
 
     // Cached values for performance
     private int minBet;
@@ -251,7 +255,11 @@ public class ConfigManager {
     public String getMessage(String path) {
         // The messages file carries the bundled English file as its defaults, so a translation
         // that lacks a key still shows the English text instead of an error.
-        String message = messagesConfig.getString(path);
+        // Messages that talk about money have an "-item" version for item bets.
+        String message = currencyItem == null ? null : messagesConfig.getString(path + "-item");
+        if (message == null) {
+            message = messagesConfig.getString(path);
+        }
         if (message == null) {
             message = config.getString("messages." + path);
         }
@@ -267,7 +275,13 @@ public class ConfigManager {
         String message = getMessage(path);
         for (int i = 0; i < args.length; i += 2) {
             if (i + 1 < args.length) {
-                message = message.replace("%" + args[i] + "%", String.valueOf(args[i + 1]));
+                String placeholder = "%" + args[i] + "%";
+                if (currencyItem != null) {
+                    // "$%amount%" (or the Korean "%amount%원") reads "5 diamonds" when betting items
+                    String items = currencyItem.format(args[i + 1]);
+                    message = message.replace("$" + placeholder, items).replace(placeholder + "원", items);
+                }
+                message = message.replace(placeholder, String.valueOf(args[i + 1]));
             }
         }
         return message;
@@ -277,7 +291,21 @@ public class ConfigManager {
      * Wrap an amount in the language's currency format ("$%amount%" in English).
      */
     public String formatCurrency(Object amount) {
-        return formatMessage("currency-format", "amount", amount);
+        return currencyItem != null ? currencyItem.format(amount) : formatMessage("currency-format", "amount", amount);
+    }
+
+    /** vault or item */
+    public String getCurrencyType() {
+        return config.getString("currency", "vault").trim().toLowerCase(Locale.ROOT);
+    }
+
+    public void setCurrencyItem(CurrencyItem currencyItem) {
+        this.currencyItem = currencyItem;
+        this.roundBlackjackUp = config.getString("item-currency.blackjack-rounding", "down").equalsIgnoreCase("up");
+    }
+
+    public int getBlackjackPayout(int bet) {
+        return ItemMath.blackjackPayout(bet, currencyItem != null && roundBlackjackUp);
     }
 
     public void reload(FileConfiguration newConfig, FileConfiguration newMessagesConfig) {

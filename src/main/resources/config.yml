@@ -4,6 +4,25 @@
 # into this folder and set its code here. Apply with /bj reload.
 language: en
 
+# What players bet: vault (money from an economy plugin) or item (items from their inventory;
+# Vault isn't needed then, see "Betting items" in the README). Changing this or item-currency needs a server restart.
+currency: vault
+
+# The item used when currency is "item". All bet amounts below are then numbers of this item, so lower
+# them to match, e.g. min-bet: 1, max-bet: 64 and quick-bets [1, 2, 4], [8, 16], [32, 64].
+item-currency:
+  material: DIAMOND
+  # Only items with exactly this name, lore and model count ('&' colour codes work; leave empty or 0 for
+  # the plain item). Anything else on the item, such as enchantments or a filled shulker box, never counts.
+  name: ""
+  lore: []
+  custom-model-data: 0
+  # Words for messages ("1 diamond", "5 diamonds"). Empty: made from the name or material.
+  singular: ""
+  plural: ""
+  # A 3:2 blackjack on an odd bet wins half an item too many to pay: round the payout down or up
+  blackjack-rounding: down
+
 # Betting Settings
 betting:
   min-bet: 10
